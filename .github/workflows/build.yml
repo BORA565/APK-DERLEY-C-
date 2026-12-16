@@ -20,8 +20,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Android SDK kur
-        uses: android-actions/setup-android@v3
+      # Android SDK, ubuntu-latest imajında hazır gelir (ANDROID_HOME).
+      # android-actions/setup-android adımı hata verdiği için kaldırıldı.
+      - name: SDK lisanslarını kabul et
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Gradle kur
         uses: gradle/actions/setup-gradle@v4
