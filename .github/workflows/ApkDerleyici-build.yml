@@ -1,0 +1,68 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: SDK lisanslarını kabul et
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      # Proje dosyaları yerine bir .zip yüklendiyse otomatik açar.
+      - name: Zip varsa aç
+        run: |
+          if ! find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) -not -path './.git/*' | grep -q .; then
+            z=$(find . -maxdepth 1 -name '*.zip' | head -n1)
+            if [ -n "$z" ]; then
+              echo "Zip açılıyor: $z"
+              mkdir -p _proje
+              unzip -q -o "$z" -d _proje
+            fi
+          fi
+
+      # settings.gradle.kts dosyasının bulunduğu klasörü otomatik bulur
+      # (dosyalar repo kökünde de, ApkDerleyici/ gibi alt klasörde de olabilir).
+      - name: Proje klasörünü bul
+        id: proj
+        run: |
+          echo "Repo içeriği:"
+          find . -maxdepth 3 -not -path './.git/*' | sort
+          f=$(find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) -not -path './.git/*' | head -n1)
+          if [ -z "$f" ]; then
+            echo "::error::settings.gradle.kts bulunamadı. Proje dosyalarını repoya yüklediğinden emin ol."
+            exit 1
+          fi
+          d=$(dirname "$f")
+          echo "Proje klasörü: $d"
+          echo "dir=$d" >> "$GITHUB_OUTPUT"
+
+      - name: Debug APK derle
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: gradle assembleDebug --stacktrace
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApkDerleyici-debug
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
