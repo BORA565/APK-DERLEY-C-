@@ -28,6 +28,18 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # Proje dosyaları yerine bir .zip yüklendiyse otomatik açar.
+      - name: Zip varsa aç
+        run: |
+          if ! find . -maxdepth 3 \( -name settings.gradle.kts -o -name settings.gradle \) -not -path './.git/*' | grep -q .; then
+            z=$(find . -maxdepth 1 -name '*.zip' | head -n1)
+            if [ -n "$z" ]; then
+              echo "Zip açılıyor: $z"
+              mkdir -p _proje
+              unzip -q -o "$z" -d _proje
+            fi
+          fi
+
       # settings.gradle.kts dosyasının bulunduğu klasörü otomatik bulur
       # (dosyalar repo kökünde de, ApkDerleyici/ gibi alt klasörde de olabilir).
       - name: Proje klasörünü bul
